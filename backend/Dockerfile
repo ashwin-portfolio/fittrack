@@ -16,5 +16,5 @@ USER appuser
 
 EXPOSE 8000
 
-# PORT is injected by Railway; fallback to 8000 for local docker runs
+# For local docker runs (production runs on Vercel). PORT falls back to 8000.
 CMD ["sh", "-c", "alembic upgrade head && python -m app.db.seeds && uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}"]

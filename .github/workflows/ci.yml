@@ -58,3 +58,36 @@ jobs:
 
       - name: Lint
         run: ruff check app/
+
+  # ── Database migrations (production) ───────────────────────────────────────
+  # Vercel runs the API as serverless functions with no start command, so
+  # migrations and the idempotent exercise seed run here on every push to main.
+  # Vercel deploys in parallel; keep migrations backward-compatible.
+  migrate:
+    name: Backend — migrate production DB
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run migrations and seed
+        run: alembic upgrade head && python -m app.db.seeds
+        env:
+          # Neon direct (non-pooler) connection string
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          # Settings() requires a 32+ char key; migrations never use it
+          SECRET_KEY: migrations-only-placeholder-key-not-used
+          ENVIRONMENT: production
