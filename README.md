@@ -2,7 +2,7 @@
 
 A full-stack fitness tracking web application — workouts, nutrition, weight progress, and a social community feed.
 
-**Live Demo:** [fittrack-plum.vercel.app](https://fittrack-plum.vercel.app) &nbsp;|&nbsp; **API:** [fittrack-api-ko8n.onrender.com](https://fittrack-api-ko8n.onrender.com/health)
+**Live Demo:** [fittrack-plum.vercel.app](https://fittrack-plum.vercel.app) &nbsp;|&nbsp; **API:** _URL set after the Vercel backend deploy_
 
 ---
 
@@ -52,7 +52,7 @@ A full-stack fitness tracking web application — workouts, nutrition, weight pr
 | Rate Limiting | slowapi (10/min auth, 200/min global) |
 | Migrations | Alembic |
 | Frontend Hosting | Vercel |
-| Backend Hosting | Render |
+| Backend Hosting | Vercel (Python functions) |
 | Database Hosting | Neon |
 
 ---
@@ -70,7 +70,7 @@ A full-stack fitness tracking web application — workouts, nutrition, weight pr
 └─────────────────────────┬───────────────────────────────────────┘
                           │ REST API (HTTPS)
 ┌─────────────────────────▼───────────────────────────────────────┐
-│                   Render (Backend)                               │
+│                   Vercel (Backend)                               │
 │   FastAPI · Uvicorn · Repository pattern · Service layer         │
 │   ┌──────────┐  ┌───────────┐  ┌──────────┐  ┌─────────────┐  │
 │   │   Auth   │  │ Workouts  │  │Nutrition │  │  Community  │  │
@@ -179,32 +179,37 @@ App available at `http://localhost:3000`
 | Service | Purpose | URL |
 |---|---|---|
 | Vercel | Frontend hosting (Next.js) | [vercel.com](https://vercel.com) |
-| Render | Backend hosting (FastAPI + Uvicorn, Docker) | [render.com](https://render.com) |
+| Vercel | Backend hosting (FastAPI as Python functions) | [vercel.com](https://vercel.com) |
 | Neon | Serverless PostgreSQL | [neon.tech](https://neon.tech) |
 
-Backend deploys from [`render.yaml`](render.yaml) — a Render Blueprint. In the Render
-dashboard, choose **New → Blueprint**, connect this repo, and Render reads the file
-automatically. It builds `backend/Dockerfile` as a free-tier Web Service.
+The backend is a **second Vercel project** with Root Directory `backend/`. Vercel finds
+the app through `[tool.vercel] entrypoint = "app.main:app"` in `backend/pyproject.toml`
+and installs `backend/requirements.txt`. There is no start command, so migrations and
+the exercise seed run in the `migrate` job of `.github/workflows/ci.yml` on every
+push to `main`.
 
-> **Free tier note:** Render's free Web Services spin down after ~15 minutes of
-> inactivity and take 30-50s to cold-start on the next request. Fine for a portfolio
-> project; upgrade to a paid plan if you need it always-warm.
+**Environment variables required in production** (names only — set values in the dashboards):
 
-**Environment variables required in production:**
-
-Render (backend) — set these as secrets in the Render dashboard the first time the
-Blueprint runs (marked `sync: false` in `render.yaml` so Render prompts for them):
+Vercel (backend project):
 ```
-DATABASE_URL        # Neon connection string with ?sslmode=require
-SECRET_KEY          # Generated with: python -c "import secrets; print(secrets.token_hex(32))"
-BACKEND_CORS_ORIGINS  # ["https://your-app.vercel.app"]
-USDA_FDC_API_KEY    # optional — falls back to DEMO_KEY
-RESEND_API_KEY      # optional — dev fallback prints emails to the console
+DATABASE_URL          # Neon POOLED connection string (host contains -pooler), ?sslmode=require
+SECRET_KEY            # python -c "import secrets; print(secrets.token_hex(32))"
+ENVIRONMENT           # production
+BACKEND_CORS_ORIGINS  # ["https://fittrack-plum.vercel.app"]
+FRONTEND_URL          # https://fittrack-plum.vercel.app (used in email links)
+USDA_FDC_API_KEY      # optional — falls back to DEMO_KEY
+SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD, FROM_EMAIL  # optional — without SMTP_USER/PASSWORD emails print to logs
+SENTRY_DSN            # optional
 ```
 
-Vercel (frontend):
+GitHub Actions (repository secret, used by the `migrate` job):
 ```
-NEXT_PUBLIC_API_URL   # https://your-api.onrender.com/api/v1
+DATABASE_URL          # Neon DIRECT connection string (no -pooler), ?sslmode=require
+```
+
+Vercel (frontend project):
+```
+NEXT_PUBLIC_API_URL   # https://<backend-project>.vercel.app/api/v1
 ```
 
 ---
@@ -238,7 +243,7 @@ See [docs/ERD.md](docs/ERD.md) for the full schema.
 - [x] Dashboard analytics
 - [x] Community feed, kudos, comments
 - [x] Follow system and public profiles
-- [x] Deployed to Vercel + Render + Neon
+- [x] Deployed to Vercel + Neon
 
 ### v1.1 — In Progress
 - [ ] Workout Templates (save and reuse workout structures)
